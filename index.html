@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GA Outreach — Cassius Garcia</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #FFC72C;
+    --navy: #0E2240;
+    --navy-mid: #1a3a6b;
+    --navy-light: #243f73;
+    --white: #F8F6F0;
+    --grey: #8a9bb5;
+    --success: #3ecf8e;
+    --error: #ff5c5c;
+    --court: #C8934A;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--navy);
+    color: var(--white);
+    font-family: 'Barlow', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Court texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      90deg, transparent, transparent 60px, rgba(255,255,255,0.015) 60px, rgba(255,255,255,0.015) 61px
+    ), repeating-linear-gradient(
+      0deg, transparent, transparent 60px, rgba(255,255,255,0.015) 60px, rgba(255,255,255,0.015) 61px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .header {
+    background: linear-gradient(135deg, var(--navy-mid), var(--navy));
+    border-bottom: 3px solid var(--gold);
+    padding: 24px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    z-index: 10;
+  }
+
+  .header-left h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 800;
+    font-size: 2rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--white);
+  }
+
+  .header-left h1 span { color: var(--gold); }
+
+  .header-left p {
+    font-size: 0.85rem;
+    color: var(--grey);
+    margin-top: 2px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--grey);
+    transition: background 0.3s;
+  }
+  .status-dot.connected { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .status-dot.error { background: var(--error); }
+
+  .sheet-link {
+    margin-left: 16px;
+    font-size: 0.75rem;
+    color: var(--gold);
+    text-decoration: none;
+    border: 1px solid rgba(255,199,44,0.3);
+    padding: 4px 10px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    display: none;
+  }
+  .sheet-link:hover { background: rgba(255,199,44,0.1); }
+
+  .main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Steps */
+  .step {
+    background: linear-gradient(135deg, rgba(26,58,107,0.6), rgba(14,34,64,0.8));
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 20px;
+    backdrop-filter: blur(4px);
+    transition: border-color 0.3s;
+  }
+  .step:hover { border-color: rgba(255,199,44,0.2); }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .step-num {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--navy);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 800;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .step-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 1.2rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--grey);
+  }
+
+  input[type="text"], input[type="email"], input[type="url"] {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: var(--white);
+    font-family: 'Barlow', sans-serif;
+    font-size: 0.95rem;
+    transition: all 0.2s;
+    outline: none;
+    width: 100%;
+  }
+  input:focus {
+    border-color: var(--gold);
+    background: rgba(255,199,44,0.05);
+    box-shadow: 0 0 0 3px rgba(255,199,44,0.1);
+  }
+  input::placeholder { color: rgba(255,255,255,0.25); }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .toggle {
+    position: relative;
+    width: 44px; height: 24px;
+    flex-shrink: 0;
+  }
+  .toggle input { display: none; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.1);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    background: white;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: transform 0.2s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--gold); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(20px); background: var(--navy); }
+  .toggle-label { font-size: 0.9rem; color: var(--grey); }
+
+  .btn-primary {
+    background: var(--gold);
+    color: var(--navy);
+    border: none;
+    border-radius: 8px;
+    padding: 14px 32px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-primary:hover { background: #ffd45c; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(255,199,44,0.3); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--grey);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 14px 24px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-secondary:hover { border-color: rgba(255,255,255,0.3); color: var(--white); }
+
+  .btn-success {
+    background: var(--success);
+    color: #0a2a1a;
+  }
+  .btn-success:hover { background: #5adba2; }
+
+  /* Extracted info card */
+  .info-card {
+    background: rgba(255,199,44,0.06);
+    border: 1px solid rgba(255,199,44,0.2);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .info-card-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .info-item { font-size: 0.85rem; }
+  .info-item span { color: var(--grey); font-size: 0.7rem; display: block; text-transform: uppercase; letter-spacing: 0.08em; }
+
+  /* Email output */
+  .email-output {
+    display: none;
+  }
+
+  .email-subject {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px 8px 0 0;
+    padding: 12px 16px;
+    font-size: 0.8rem;
+    color: var(--grey);
+    border-bottom: none;
+  }
+  .email-subject strong { color: var(--white); }
+
+  .email-body {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 0 0 8px 8px;
+    padding: 20px;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    font-family: 'Barlow', sans-serif;
+    margin-bottom: 16px;
+    min-height: 200px;
+    outline: none;
+    color: var(--white);
+  }
+  .email-body[contenteditable="true"]:focus {
+    border-color: rgba(255,199,44,0.3);
+    box-shadow: 0 0 0 3px rgba(255,199,44,0.05);
+  }
+
+  .reminder-badge {
+    background: rgba(255,92,92,0.15);
+    border: 1px solid rgba(255,92,92,0.3);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    color: #ff8c8c;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .action-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(14,34,64,0.3);
+    border-top-color: var(--navy);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--success);
+    color: #0a2a1a;
+    padding: 14px 22px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toast.error { background: var(--error); color: white; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* Error message */
+  .error-msg {
+    background: rgba(255,92,92,0.1);
+    border: 1px solid rgba(255,92,92,0.3);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: #ff8c8c;
+    font-size: 0.9rem;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    margin: 24px 0;
+  }
+
+  .edit-hint {
+    font-size: 0.75rem;
+    color: var(--grey);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  @media (max-width: 600px) {
+    .form-row { grid-template-columns: 1fr; }
+    .info-grid { grid-template-columns: 1fr 1fr; }
+    .header { padding: 16px 20px; }
+    .main { padding: 24px 16px; }
+    .step { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <h1>GA <span>Outreach</span></h1>
+    <p>Cassius Garcia · CSU Women's Basketball</p>
+  </div>
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Connecting...</span>
+    <a href="#" class="sheet-link" id="sheetLink" target="_blank">📊 View Sheet</a>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- Step 1: Input -->
+  <div class="step">
+    <div class="step-header">
+      <div class="step-num">1</div>
+      <div class="step-title">Enter Coach Info</div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group full">
+        <label>Bio Page URL *</label>
+        <input type="url" id="bioUrl" placeholder="https://gorams.colostate.edu/staff/name" />
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Their Email *</label>
+        <input type="email" id="recipientEmail" placeholder="coach@university.edu" />
+      </div>
+      <div class="form-group">
+        <label>Mutual Contact (optional)</label>
+        <input type="text" id="mutualContact" placeholder="e.g. CJ Armitage, GA at CU Boulder" />
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <label class="toggle">
+        <input type="checkbox" id="seasonActive">
+        <div class="toggle-slider"></div>
+      </label>
+      <span class="toggle-label">Season is currently active (adds season closer to email)</span>
+    </div>
+
+    <hr class="divider">
+
+    <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+      <button class="btn-primary" id="generateBtn" onclick="generateEmail()">
+        <div class="spinner" id="genSpinner"></div>
+        <span id="generateBtnText">Generate Email</span>
+      </button>
+      <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- Step 2: Review -->
+  <div class="step email-output" id="emailOutput">
+    <div class="step-header">
+      <div class="step-num">2</div>
+      <div class="step-title">Review & Edit</div>
+    </div>
+
+    <div class="info-card" id="infoCard">
+      <div class="info-card-title">Scraped Info — Edit anything that looks wrong in the fields above, then regenerate</div>
+      <div class="info-grid">
+        <div class="info-item"><span>Name</span><span id="iName">—</span></div>
+        <div class="info-item"><span>School</span><span id="iSchool">—</span></div>
+        <div class="info-item"><span>Title</span><span id="iTitle">—</span></div>
+        <div class="info-item"><span>M/W</span><span id="iMW">—</span></div>
+        <div class="info-item"><span>Nickname</span><span id="iNickname">—</span></div>
+        <div class="info-item"><span>Phone (if found)</span><span id="iPhone">—</span></div>
+      </div>
+    </div>
+
+    <div class="email-subject" id="emailSubjectDisplay"></div>
+    <div class="edit-hint">✏️ Click the email below to edit directly before sending</div>
+    <div class="email-body" id="emailBodyDisplay" contenteditable="true"></div>
+
+    <div class="reminder-badge">
+      ⚠️ <strong>Don't forget:</strong> Attach your resume before sending the draft in Gmail!
+    </div>
+
+    <div class="action-row">
+      <button class="btn-primary btn-success" id="draftBtn" onclick="sendDraft()">
+        <div class="spinner" id="draftSpinner"></div>
+        <span id="draftBtnText">📬 Create Gmail Draft + Log to Sheet</span>
+      </button>
+      <button class="btn-secondary" onclick="generateEmail()">↺ Regenerate</button>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let currentInfo = {};
+  let currentSubject = '';
+
+  // On load, connect
+  window.addEventListener('load', async () => {
+    try {
+      const res  = await fetch('/api/connect', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        setStatus('connected', 'Connected');
+        if (data.sheet_url) {
+          const link = document.getElementById('sheetLink');
+          link.href = data.sheet_url;
+          link.style.display = 'inline-block';
+        }
+      } else {
+        setStatus('error', 'Connection failed');
+        showError(data.error);
+      }
+    } catch(e) {
+      setStatus('error', 'Server offline');
+    }
+  });
+
+  function setStatus(state, text) {
+    const dot  = document.getElementById('statusDot');
+    const txt  = document.getElementById('statusText');
+    dot.className = 'status-dot ' + state;
+    txt.textContent = text;
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function hideError() {
+    document.getElementById('errorMsg').style.display = 'none';
+  }
+
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (isError ? ' error' : '') + ' show';
+    setTimeout(() => t.className = 'toast' + (isError ? ' error' : ''), 3000);
+  }
+
+  function setLoading(btnId, spinnerId, textId, text, loading) {
+    document.getElementById(btnId).disabled = loading;
+    document.getElementById(spinnerId).style.display = loading ? 'block' : 'none';
+    document.getElementById(textId).textContent = text;
+  }
+
+  async function generateEmail() {
+    hideError();
+    const bioUrl   = document.getElementById('bioUrl').value.trim();
+    const email    = document.getElementById('recipientEmail').value.trim();
+    const mutual   = document.getElementById('mutualContact').value.trim();
+    const season   = document.getElementById('seasonActive').checked;
+
+    if (!bioUrl)  { showError('Please enter a bio page URL.'); return; }
+    if (!email)   { showError('Please enter the recipient email address.'); return; }
+
+    setLoading('generateBtn', 'genSpinner', 'generateBtnText', 'Scraping + Generating...', true);
+    document.getElementById('emailOutput').style.display = 'none';
+
+    try {
+      const res  = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bio_url: bioUrl, email, mutual_contact: mutual, season_active: season })
+      });
+      const data = await res.json();
+
+      if (!data.ok) {
+        showError(data.error || 'Something went wrong.');
+        return;
+      }
+
+      // Populate extracted info
+      currentInfo    = data.info;
+      currentSubject = data.subject;
+
+      document.getElementById('iName').textContent     = data.info.name     || '—';
+      document.getElementById('iSchool').textContent   = data.info.school   || '—';
+      document.getElementById('iTitle').textContent    = data.info.title    || '—';
+      document.getElementById('iMW').textContent       = data.info.mw       || '—';
+      document.getElementById('iNickname').textContent = data.info.nickname || '—';
+      document.getElementById('iPhone').textContent    = data.info.phone    || 'Not found';
+
+      document.getElementById('emailSubjectDisplay').innerHTML =
+        `<strong>SUBJECT:</strong> ${escapeHtml(data.subject)}`;
+
+      // Strip the reminder from displayed body
+      let bodyClean = data.body.replace('⚠️ REMINDER: Attach your resume before sending!', '').trim();
+      document.getElementById('emailBodyDisplay').textContent = bodyClean;
+
+      document.getElementById('infoCard').style.display  = 'block';
+      document.getElementById('emailOutput').style.display = 'block';
+      document.getElementById('emailOutput').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    } catch(e) {
+      showError('Network error — is the server running?');
+    } finally {
+      setLoading('generateBtn', 'genSpinner', 'generateBtnText', 'Generate Email', false);
+    }
+  }
+
+  async function sendDraft() {
+    const email   = document.getElementById('recipientEmail').value.trim();
+    const subject = currentSubject;
+    const body    = document.getElementById('emailBodyDisplay').innerText;
+
+    setLoading('draftBtn', 'draftSpinner', 'draftBtnText', 'Creating Draft...', true);
+
+    try {
+      const res  = await fetch('/api/send_draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, subject, body, info: currentInfo })
+      });
+      const data = await res.json();
+
+      if (data.ok) {
+        showToast('✅ Gmail draft created + sheet updated!');
+        setLoading('draftBtn', 'draftSpinner', 'draftBtnText', '✓ Done! Ready for next one', false);
+        document.getElementById('draftBtn').disabled = true;
+        if (data.sheet_url) {
+          const link = document.getElementById('sheetLink');
+          link.href = data.sheet_url;
+          link.style.display = 'inline-block';
+        }
+      } else {
+        showToast(data.error || 'Failed to create draft.', true);
+        setLoading('draftBtn', 'draftSpinner', 'draftBtnText', '📬 Create Gmail Draft + Log to Sheet', false);
+      }
+    } catch(e) {
+      showToast('Network error — is the server running?', true);
+      setLoading('draftBtn', 'draftSpinner', 'draftBtnText', '📬 Create Gmail Draft + Log to Sheet', false);
+    }
+  }
+
+  function clearAll() {
+    document.getElementById('bioUrl').value        = '';
+    document.getElementById('recipientEmail').value = '';
+    document.getElementById('mutualContact').value  = '';
+    document.getElementById('seasonActive').checked = false;
+    document.getElementById('emailOutput').style.display = 'none';
+    document.getElementById('draftBtn').disabled    = false;
+    document.getElementById('draftBtnText').textContent = '📬 Create Gmail Draft + Log to Sheet';
+    hideError();
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
