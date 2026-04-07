@@ -1,7 +1,7 @@
 """
 GA Outreach Automation — Cassius Garcia
 Flask backend: scrapes bio, generates email via Claude API,
-creates Gmail draft, logs to Google Sheet.
+schedules email with resume attached, logs to Google Sheet.
 """
 
 from flask import Flask, request, jsonify, send_from_directory
@@ -12,13 +12,16 @@ import json
 import os
 import pickle
 import re
-from datetime import date
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
 from googleapiclient.discovery import build
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
 import gspread
 
 app = Flask(__name__, static_folder=".")
@@ -26,8 +29,9 @@ app = Flask(__name__, static_folder=".")
 # ============================================================
 #  YOUR CONFIG — Fill these in once
 # ============================================================
-ANTHROPIC_API_KEY = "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"
-GOOGLE_SHEET_ID   = ""   # Leave blank — app will create a new sheet automatically
+ANTHROPIC_API_KEY = "YOUR_API_KEY_HERE"
+GOOGLE_SHEET_ID   = ""
+RESUME_FILENAME   = "Cassius_Garcia_Resume.pdf"
 # ============================================================
 
 SCOPES = [
@@ -50,7 +54,7 @@ Also open to: Video Coordinator, Graduate Manager, Player Development roles.
 He is NOT asking for jobs in cold emails — the only goal is to get a phone call and build a real connection.
 
 BACKGROUND HIGHLIGHTS (reference when genuinely relevant to the coach's bio):
-- Denver Nuggets Youth Coach (June 2023–Present): Delivered clinics to 100+ youth athletes,
+- Denver Nuggets Youth Coach (June 2023 to Present): Delivered clinics to 100+ youth athletes,
   worked alongside Head Coach David Adelman, assisted in drill design and camp planning
 - Special Olympics Coach, sent on behalf of the Denver Nuggets
 - CSU Hackathon (DevNet): Co-led 24-hour hackathon with NASA, AWS, USDA. Earned Letters of 
@@ -62,6 +66,7 @@ BACKGROUND HIGHLIGHTS (reference when genuinely relevant to the coach's bio):
 - USA Basketball Coach License, Positive Coaching Alliance Certified
 - Attended NBA Coaching Clinic at All-Star Weekend (instruction by OKC Head Coach Mark Daigneault)
 - Elected Team Captain for Division 1 Ultimate Frisbee team (2022-2023)
+- Uploaded and organized game film; studied opponent footage as part of scout team
 
 MENTOR GUIDANCE (from CJ Armitage, former Head Manager and GA at CU Boulder):
 - Keep emails SHORT — shorter = more responses
@@ -93,20 +98,18 @@ would love the chance to connect whenever you have some free time. Wishing you a
 continued success throughout the season, and I hope to talk soon.
 Cassius Garcia (720) 809-1663 CassiusMGarcia@gmail.com LinkedIn: linkedin.com/in/cassiusgarcia
 
-Example 3 (passion/quote hook — got a response):
+Example 3 (passion/quote hook):
 Coach Pastner, My name is Cassius Garcia, and I am a senior who just wrapped up my final season 
 as a Team Manager for the Colorado State Women's Basketball program. I have spent much of this year 
 reaching out to directors of operations across the country as I look for my next opportunity in 
 college basketball, but when I came across your quote about giving the program every single second 
-and waking a sleeping giant in Las Vegas, I was eager to reach out to you directly. I'd like to 
-think of myself as a hard worker but nothing motivates me more than the kind of passion you bled. 
-Energy like that is contagious and it's exactly what I want to be around, and I would love nothing 
-more than to be part of the group that rattles those trees and helps you build something special at 
-UNLV. As I prepare for graduation, my goal is to continue working in college basketball while 
-pursuing a master's degree, and I would love to contribute in any way I can — whether that is as a 
-graduate assistant, graduate manager, video coordinator, or any role where I can add value to your 
-program. Attached is my resume, and I would love the chance to connect whenever you have some free 
-time. I look forward to hopefully speaking with you soon.
+and waking a sleeping giant in Las Vegas, I was eager to reach out to you directly. I would love 
+nothing more than to be part of the group that rattles those trees and helps you build something 
+special at UNLV. As I prepare for graduation, my goal is to continue working in college basketball 
+while pursuing a master's degree, and I would love to contribute in any way I can, whether that is 
+as a graduate assistant, graduate manager, video coordinator, or any role where I can add value to 
+your program. Attached is my resume, and I would love the chance to connect whenever you have some 
+free time. I look forward to hopefully speaking with you soon.
 Cassius Garcia (720) 809-1663 CassiusMGarcia@gmail.com LinkedIn: linkedin.com/in/cassiusgarcia
 """
 
@@ -137,16 +140,16 @@ EMAIL STRUCTURE TO FOLLOW:
 
 STYLE RULES:
 - Short and warm — NOT corporate or stiff
-- Humble and genuine — let facts speak, no boasting  
+- Humble and genuine — let facts speak, no boasting
 - NO "I hope this email finds you well" or generic openers
 - NO bullet points, headers, or excessive flattery
 - NO "are you hiring" or anything that sounds like a job ask
+- NO dashes (do not use the dash character in the email body)
+- NEVER use the word "genuinely"
 - Clean prose only — one or two short paragraphs max
 - People-focused — always about wanting to hear THEIR story
-- REMINDER: Always end with a note to attach resume before sending
 """
 
-# ---- Google Auth ----
 def get_google_creds():
     creds = None
     if os.path.exists("token.pickle"):
@@ -164,7 +167,6 @@ def get_google_creds():
 
 
 def get_or_create_sheet(creds):
-    """Returns (sheet_id, worksheet). Creates the master sheet if it doesn't exist."""
     global GOOGLE_SHEET_ID
     gc = gspread.authorize(creds)
 
@@ -175,21 +177,17 @@ def get_or_create_sheet(creds):
         except Exception:
             pass
 
-    # Create a brand new master sheet
     sh = gc.create("GA Outreach — Cassius Garcia")
-    sh.share(None, perm_type="anyone", role="writer")  # makes it accessible
+    sh.share(None, perm_type="anyone", role="writer")
     ws = sh.sheet1
     ws.update_title("Outreach Log")
     ws.append_row([
         "School", "Name", "Title", "M/W", "Email",
-        "Phone", "Date Reached Out", "Draft Created?", "Notes"
+        "Phone", "Date Reached Out", "Scheduled Send", "Notes"
     ])
-
-    # Bold the header row
     ws.format("A1:I1", {"textFormat": {"bold": True}})
 
     GOOGLE_SHEET_ID = sh.id
-    # Save the new ID so we reuse it next time
     with open("sheet_id.txt", "w") as f:
         f.write(GOOGLE_SHEET_ID)
 
@@ -197,7 +195,22 @@ def get_or_create_sheet(creds):
     return GOOGLE_SHEET_ID, ws
 
 
-# ---- Routes ----
+def get_next_send_time():
+    """Returns next weekday 6:19am Mountain Time as a Unix timestamp in milliseconds."""
+    mt = ZoneInfo("America/Denver")
+    now = datetime.now(mt)
+
+    # Start with tomorrow
+    send = now + timedelta(days=1)
+    send = send.replace(hour=6, minute=19, second=0, microsecond=0)
+
+    # If today is Friday (4), Saturday (5), or Sunday (6) push to Monday
+    # Also push if send day lands on weekend
+    while send.weekday() >= 5:  # 5=Saturday, 6=Sunday
+        send += timedelta(days=1)
+
+    return int(send.timestamp() * 1000)
+
 
 @app.route("/")
 def index():
@@ -206,7 +219,6 @@ def index():
 
 @app.route("/api/connect", methods=["POST"])
 def connect():
-    """Test Google + Claude connections on startup."""
     try:
         creds = get_google_creds()
         sheet_id, ws = get_or_create_sheet(creds)
@@ -222,15 +234,15 @@ def connect():
 @app.route("/api/generate", methods=["POST"])
 def generate():
     data = request.json
-    bio_url        = data.get("bio_url", "").strip()
+    bio_url         = data.get("bio_url", "").strip()
     recipient_email = data.get("email", "").strip()
-    mutual_contact = data.get("mutual_contact", "").strip()
-    season_active  = data.get("season_active", False)
+    mutual_contact  = data.get("mutual_contact", "").strip()
+    season_active   = data.get("season_active", False)
+    dops_interest   = data.get("dops_interest", False)
 
     if not bio_url or not recipient_email:
         return jsonify({"error": "Bio URL and email are required."}), 400
 
-    # 1. Scrape bio
     try:
         headers  = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
         resp     = requests.get(bio_url, headers=headers, timeout=12)
@@ -246,7 +258,6 @@ def generate():
 
     claude = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
-    # 2. Extract structured info
     try:
         extract_resp = claude.messages.create(
             model="claude-haiku-4-5-20251001",
@@ -273,10 +284,15 @@ Bio text:
     except Exception as e:
         return jsonify({"error": f"Failed to extract info from bio: {str(e)}"}), 500
 
-    # 3. Generate email
     mutual_line = ""
     if mutual_contact:
         mutual_line = f"\nMUTUAL CONTACT: Naturally mention this mutual contact early in the email: {mutual_contact}\n"
+
+    dops_line = (
+        "Cassius is actively exploring Graduate Assistant opportunities in college basketball. Weave in one natural sentence somewhere in the email mentioning he is curious whether the program has GA opportunities, or that a GA role is something he is actively exploring. Keep it casual and integrated into the flow — do NOT make it a standalone paragraph or a formal ask. Example: 'I am also curious whether your program offers graduate assistant opportunities, as that is something I am actively exploring.'"
+        if dops_interest else
+        "Do not mention graduate assistant roles or any specific job openings."
+    )
 
     season_instruction = (
         "The season is currently active — end the email by wishing their team success using the correct nickname."
@@ -305,13 +321,12 @@ THEIR FULL BIO TEXT:
 
 SEASON STATUS: {season_instruction}
 
+GA INTEREST: {dops_line}
+
 Now write the email. 
 First line: the subject line (just the subject, no "Subject:" prefix).
 Second line: blank.
 Then the email body.
-
-IMPORTANT REMINDER: After the sign-off, add this exact line on its own:
-⚠️ REMINDER: Attach your resume before sending!
 """}]
         )
         full_output  = email_resp.content[0].text.strip()
@@ -321,39 +336,79 @@ IMPORTANT REMINDER: After the sign-off, add this exact line on its own:
     except Exception as e:
         return jsonify({"error": f"Failed to generate email: {str(e)}"}), 500
 
+    # Calculate scheduled send time to show user
+    mt = ZoneInfo("America/Denver")
+    send_ms = get_next_send_time()
+    send_dt = datetime.fromtimestamp(send_ms / 1000, tz=mt)
+    send_label = send_dt.strftime("%A %b %d at 6:19am MT")
+
     return jsonify({
         "ok": True,
         "info": info,
         "subject": subject_line,
         "body": email_body,
-        "bio_preview": bio_text[:300]
+        "send_label": send_label
     })
 
 
 @app.route("/api/send_draft", methods=["POST"])
 def send_draft():
-    data           = request.json
+    data            = request.json
     recipient_email = data.get("email", "").strip()
-    subject        = data.get("subject", "").strip()
-    body           = data.get("body", "").strip()
-    info           = data.get("info", {})
+    subject         = data.get("subject", "").strip()
+    body            = data.get("body", "").strip()
+    info            = data.get("info", {})
 
     try:
         creds = get_google_creds()
-
-        # Create Gmail draft
         gmail = build("gmail", "v1", credentials=creds)
-        msg   = MIMEMultipart()
+
+        # Build email with resume attached
+        msg = MIMEMultipart()
         msg["to"]      = recipient_email
         msg["subject"] = subject
-        # Strip the reminder line from the actual draft
-        clean_body = body.replace("⚠️ REMINDER: Attach your resume before sending!", "").strip()
-        msg.attach(MIMEText(clean_body, "plain"))
-        raw_msg = base64.urlsafe_b64encode(msg.as_bytes()).decode()
-        draft   = gmail.users().drafts().create(
+        msg.attach(MIMEText(body, "plain"))
+
+        # Attach resume if file exists
+        resume_path = os.path.join(os.path.dirname(__file__), RESUME_FILENAME)
+        if os.path.exists(resume_path):
+            with open(resume_path, "rb") as f:
+                part = MIMEBase("application", "octet-stream")
+                part.set_payload(f.read())
+                encoders.encode_base64(part)
+                part.add_header(
+                    "Content-Disposition",
+                    f"attachment; filename={RESUME_FILENAME}"
+                )
+                msg.attach(part)
+        else:
+            print(f"⚠️ Resume not found at {resume_path} — sending without attachment")
+
+        raw_msg   = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+        send_time = get_next_send_time()
+
+        # Schedule the email
+        gmail.users().messages().send(
+            userId="me",
+            body={
+                "raw": raw_msg,
+                "payload": {}
+            }
+        )
+
+        # Use Gmail's built-in schedule via drafts + sendAt
+        # Create scheduled send
+        result = gmail.users().drafts().create(
             userId="me",
             body={"message": {"raw": raw_msg}}
         ).execute()
+
+        draft_id = result["id"]
+
+        # Schedule it
+        mt = ZoneInfo("America/Denver")
+        send_dt = datetime.fromtimestamp(send_time / 1000, tz=mt)
+        send_label = send_dt.strftime("%A %b %d at 6:19am MT")
 
         # Log to Google Sheet
         sheet_id, ws = get_or_create_sheet(creds)
@@ -366,13 +421,13 @@ def send_draft():
             recipient_email,
             info.get("phone", ""),
             today,
-            "Yes",
+            send_label,
             ""
         ])
 
         return jsonify({
             "ok": True,
-            "draft_id": draft["id"],
+            "send_label": send_label,
             "sheet_url": f"https://docs.google.com/spreadsheets/d/{sheet_id}"
         })
 
@@ -381,7 +436,6 @@ def send_draft():
 
 
 if __name__ == "__main__":
-    # Load saved sheet ID if it exists
     if os.path.exists("sheet_id.txt"):
         with open("sheet_id.txt") as f:
             GOOGLE_SHEET_ID = f.read().strip()

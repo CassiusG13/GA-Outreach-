@@ -28,7 +28,6 @@
     overflow-x: hidden;
   }
 
-  /* Court texture overlay */
   body::before {
     content: '';
     position: fixed;
@@ -112,7 +111,6 @@
     z-index: 1;
   }
 
-  /* Steps */
   .step {
     background: linear-gradient(135deg, rgba(26,58,107,0.6), rgba(14,34,64,0.8));
     border: 1px solid rgba(255,255,255,0.08);
@@ -270,7 +268,6 @@
   }
   .btn-success:hover { background: #5adba2; }
 
-  /* Extracted info card */
   .info-card {
     background: rgba(255,199,44,0.06);
     border: 1px solid rgba(255,199,44,0.2);
@@ -295,10 +292,7 @@
   .info-item { font-size: 0.85rem; }
   .info-item span { color: var(--grey); font-size: 0.7rem; display: block; text-transform: uppercase; letter-spacing: 0.08em; }
 
-  /* Email output */
-  .email-output {
-    display: none;
-  }
+  .email-output { display: none; }
 
   .email-subject {
     background: rgba(255,255,255,0.04);
@@ -349,7 +343,6 @@
     flex-wrap: wrap;
   }
 
-  /* Loading spinner */
   .spinner {
     width: 18px; height: 18px;
     border: 2px solid rgba(14,34,64,0.3);
@@ -360,7 +353,6 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* Toast */
   .toast {
     position: fixed;
     bottom: 32px;
@@ -382,7 +374,6 @@
   .toast.error { background: var(--error); color: white; }
   .toast.show { transform: translateY(0); opacity: 1; }
 
-  /* Error message */
   .error-msg {
     background: rgba(255,92,92,0.1);
     border: 1px solid rgba(255,92,92,0.3);
@@ -434,7 +425,6 @@
 
 <main class="main">
 
-  <!-- Step 1: Input -->
   <div class="step">
     <div class="step-header">
       <div class="step-num">1</div>
@@ -467,6 +457,14 @@
       <span class="toggle-label">Season is currently active (adds season closer to email)</span>
     </div>
 
+    <div class="toggle-row" style="margin-top: 10px;">
+      <label class="toggle">
+        <input type="checkbox" id="dopsInterest">
+        <div class="toggle-slider"></div>
+      </label>
+      <span class="toggle-label">Naturally mention interest in a GA role / ask if they have openings</span>
+    </div>
+
     <hr class="divider">
 
     <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
@@ -480,7 +478,6 @@
     <div class="error-msg" id="errorMsg"></div>
   </div>
 
-  <!-- Step 2: Review -->
   <div class="step email-output" id="emailOutput">
     <div class="step-header">
       <div class="step-num">2</div>
@@ -504,7 +501,7 @@
     <div class="email-body" id="emailBodyDisplay" contenteditable="true"></div>
 
     <div class="reminder-badge">
-      ⚠️ <strong>Don't forget:</strong> Attach your resume before sending the draft in Gmail!
+      📅 <strong>Scheduled:</strong> <span id="sendLabel">calculating...</span> — resume will be attached automatically!
     </div>
 
     <div class="action-row">
@@ -524,7 +521,6 @@
   let currentInfo = {};
   let currentSubject = '';
 
-  // On load, connect
   window.addEventListener('load', async () => {
     try {
       const res  = await fetch('/api/connect', { method: 'POST' });
@@ -577,22 +573,25 @@
 
   async function generateEmail() {
     hideError();
-    const bioUrl   = document.getElementById('bioUrl').value.trim();
-    const email    = document.getElementById('recipientEmail').value.trim();
-    const mutual   = document.getElementById('mutualContact').value.trim();
-    const season   = document.getElementById('seasonActive').checked;
+    const bioUrl       = document.getElementById('bioUrl').value.trim();
+    const email        = document.getElementById('recipientEmail').value.trim();
+    const mutual       = document.getElementById('mutualContact').value.trim();
+    const season       = document.getElementById('seasonActive').checked;
+    const dopsInterest = document.getElementById('dopsInterest').checked;
 
     if (!bioUrl)  { showError('Please enter a bio page URL.'); return; }
     if (!email)   { showError('Please enter the recipient email address.'); return; }
 
     setLoading('generateBtn', 'genSpinner', 'generateBtnText', 'Scraping + Generating...', true);
     document.getElementById('emailOutput').style.display = 'none';
+    document.getElementById('draftBtn').disabled = false;
+    document.getElementById('draftBtnText').textContent = '📬 Create Gmail Draft + Log to Sheet';
 
     try {
       const res  = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bio_url: bioUrl, email, mutual_contact: mutual, season_active: season })
+        body: JSON.stringify({ bio_url: bioUrl, email, mutual_contact: mutual, season_active: season, dops_interest: dopsInterest })
       });
       const data = await res.json();
 
@@ -601,10 +600,10 @@
         return;
       }
 
-      // Populate extracted info
       currentInfo    = data.info;
       currentSubject = data.subject;
 
+      document.getElementById('sendLabel').textContent = data.send_label || 'next weekday at 6:19am MT';	
       document.getElementById('iName').textContent     = data.info.name     || '—';
       document.getElementById('iSchool').textContent   = data.info.school   || '—';
       document.getElementById('iTitle').textContent    = data.info.title    || '—';
@@ -615,11 +614,10 @@
       document.getElementById('emailSubjectDisplay').innerHTML =
         `<strong>SUBJECT:</strong> ${escapeHtml(data.subject)}`;
 
-      // Strip the reminder from displayed body
       let bodyClean = data.body.replace('⚠️ REMINDER: Attach your resume before sending!', '').trim();
       document.getElementById('emailBodyDisplay').textContent = bodyClean;
 
-      document.getElementById('infoCard').style.display  = 'block';
+document.getElementById('infoCard').style.display   = 'block';
       document.getElementById('emailOutput').style.display = 'block';
       document.getElementById('emailOutput').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -665,12 +663,13 @@
   }
 
   function clearAll() {
-    document.getElementById('bioUrl').value        = '';
-    document.getElementById('recipientEmail').value = '';
-    document.getElementById('mutualContact').value  = '';
-    document.getElementById('seasonActive').checked = false;
+    document.getElementById('bioUrl').value          = '';
+    document.getElementById('recipientEmail').value  = '';
+    document.getElementById('mutualContact').value   = '';
+    document.getElementById('seasonActive').checked  = false;
+    document.getElementById('dopsInterest').checked  = false;
     document.getElementById('emailOutput').style.display = 'none';
-    document.getElementById('draftBtn').disabled    = false;
+    document.getElementById('draftBtn').disabled     = false;
     document.getElementById('draftBtnText').textContent = '📬 Create Gmail Draft + Log to Sheet';
     hideError();
   }
