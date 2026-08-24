@@ -31,7 +31,18 @@ As a senior Computer Science major and Team Manager for the CSU Women's Basketba
 - **Tracking:** Google Sheets API
 - **Scraping:** BeautifulSoup4, Requests
 - **Auth:** Google OAuth 2.0
-- **Frontend:** Vanilla HTML, CSS, JavaScript (Nuggets navy and gold themed 🏀)
+- **Frontend:** Vanilla HTML, CSS, JavaScript (Nuggets navy and gold themed !)
+
+---
+
+## Screenshots
+
+### Web Interface
+Here's the GA-Outreach automation dashboard in action:
+
+![GA-Outreach Web Interface](screenshot.png)
+
+*The frontend allows you to paste a coach bio URL, generate a personalized email, schedule it, and track it all in one place.*
 
 ---
 
