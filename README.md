@@ -40,7 +40,7 @@ As a senior Computer Science major and Team Manager for the CSU Women's Basketba
 ### Web Interface
 Here's the GA-Outreach automation dashboard in action:
 
-![GA-Outreach Web Interface](GA Outreach.png)
+![GA-Outreach Web Interface](GA_Outreach.png)
 
 *The frontend allows you to paste a coach bio URL, generate a personalized email, schedule it, and track it all in one place.*
 
