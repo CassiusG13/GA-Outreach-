@@ -27,11 +27,35 @@ import gspread
 app = Flask(__name__, static_folder=".")
 
 # ============================================================
-#  YOUR CONFIG — Fill these in once
+#  CONFIG — secrets live in a local .env file, never in this code
 # ============================================================
-ANTHROPIC_API_KEY = "YOUR_API_KEY_HERE"
-GOOGLE_SHEET_ID   = ""
-RESUME_FILENAME   = "Cassius_Garcia_Resume.pdf"
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_env_file(path=os.path.join(APP_DIR, ".env")):
+    """Reads KEY=value lines from .env into the environment (no extra library needed)."""
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+load_env_file()
+
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+GOOGLE_SHEET_ID   = os.environ.get("GOOGLE_SHEET_ID", "")
+RESUME_FILENAME   = os.environ.get("RESUME_FILENAME", "Cassius_Garcia_Resume.pdf")
+
+if not ANTHROPIC_API_KEY:
+    raise SystemExit(
+        "Missing ANTHROPIC_API_KEY. Copy .env.example to .env and paste your key there "
+        "(see SETUP.md, Step 3)."
+    )
 # ============================================================
 
 SCOPES = [
@@ -178,7 +202,6 @@ def get_or_create_sheet(creds):
             pass
 
     sh = gc.create("GA Outreach — Cassius Garcia")
-    sh.share(None, perm_type="anyone", role="writer")
     ws = sh.sheet1
     ws.update_title("Outreach Log")
     ws.append_row([
